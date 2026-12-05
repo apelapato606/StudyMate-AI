@@ -1,0 +1,249 @@
+{
+  "name": "StudyMate human approval and email delivery",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "studymate-quiz",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "3d4b9ce7-768d-492e-9d3a-877ac8bf0001",
+      "name": "Generated draft webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -800,
+        0
+      ],
+      "webhookId": "studymate-quiz"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://studymate:8502/internal/n8n/register",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Internal-Token",
+              "value": "={{ $env.N8N_CALLBACK_TOKEN }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { run_id: $('Generated draft webhook').item.json.body.run_id, resume_url: $execution.resumeUrl } }}",
+        "options": {}
+      },
+      "id": "41f44271-870a-48e6-9235-3cb68df10002",
+      "name": "Register approval wait",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -560,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "resume": "webhook",
+        "httpMethod": "POST",
+        "responseMode": "onReceived",
+        "limitWaitTime": true,
+        "limitType": "afterTimeInterval",
+        "resumeAmount": 48,
+        "resumeUnit": "hours",
+        "options": {}
+      },
+      "id": "14d61478-f2b4-4c27-89ee-798bb74f0003",
+      "name": "Wait for teacher decision",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        -300,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.body?.approved === true || $json.approved === true }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "id": "bafca592-31a9-4e3a-b5ad-620a8c780004",
+      "name": "Teacher approved?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -60,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "studymate@example.test",
+        "toEmail": "={{ $('Generated draft webhook').item.json.body.test_email_to }}",
+        "subject": "={{ 'StudyMate approved ' + $('Generated draft webhook').item.json.body.mode + ': ' + $('Generated draft webhook').item.json.body.query }}",
+        "text": "={{ 'Approved by teacher in StudyMate AI.\\n\\n' + $('Generated draft webhook').item.json.body.notes + '\\n\\n' + $('Generated draft webhook').item.json.body.quiz }}",
+        "options": {}
+      },
+      "id": "91a36d7f-59c0-4f2a-90ae-b3df26210005",
+      "name": "Send approved material",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        220,
+        -100
+      ],
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://studymate:8502/internal/n8n/delivery",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Internal-Token",
+              "value": "={{ $env.N8N_CALLBACK_TOKEN }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { run_id: $('Generated draft webhook').item.json.body.run_id, result: $('Send approved material').item.json.error ? 'failed' : 'accepted_by_smtp', details: $('Send approved material').item.json.error?.message || 'Email node completed; recipient receipt is not verified.' } }}",
+        "options": {}
+      },
+      "id": "a47e0064-6e9c-47ea-9bf4-2aa10dfb0006",
+      "name": "Record SMTP result",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        460,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://studymate:8502/internal/n8n/delivery",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Internal-Token",
+              "value": "={{ $env.N8N_CALLBACK_TOKEN }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { run_id: $('Generated draft webhook').item.json.body.run_id, result: 'rejected_or_expired', details: 'No approved decision was received within 48 hours.' } }}",
+        "options": {}
+      },
+      "id": "324596ae-9836-4cde-9f06-72f4a8660007",
+      "name": "Record rejection or expiry",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        220,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "content": "Every generated draft is staged and waits up to 48 hours for a teacher decision in Streamlit. Only a true approval resumes the email path. Configure the SMTP credential and test recipient. SMTP success is recorded, but recipient receipt is not verified.",
+        "height": 180,
+        "width": 440
+      },
+      "id": "6b3f76fb-d7cf-498a-81c0-6dc5ebf50008",
+      "name": "Setup and audit notes",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -560,
+        260
+      ]
+    }
+  ],
+  "connections": {
+    "Generated draft webhook": {
+      "main": [
+        [
+          {
+            "node": "Register approval wait",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Register approval wait": {
+      "main": [
+        [
+          {
+            "node": "Wait for teacher decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait for teacher decision": {
+      "main": [
+        [
+          {
+            "node": "Teacher approved?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Teacher approved?": {
+      "main": [
+        [
+          {
+            "node": "Send approved material",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Record rejection or expiry",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send approved material": {
+      "main": [
+        [
+          {
+            "node": "Record SMTP result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "bf2e8b54-16ce-47e1-83f2-1bd4f5e10006",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

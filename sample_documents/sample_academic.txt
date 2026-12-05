@@ -1,0 +1,8 @@
+Introduction to Computer Systems: Memory Hierarchy
+Computer systems use a hierarchy of storage technologies to balance speed, capacity, and cost. CPU registers are the smallest and fastest storage locations. Cache memory is faster than main memory and stores copies of recently or frequently used data. Main memory (RAM) is larger than cache but has higher access latency. Secondary storage such as solid-state drives provides much greater capacity and retains data without power, but is slower than RAM.
+
+Locality and Cache Organization
+Cache effectiveness relies on locality. Temporal locality means a recently accessed item is likely to be accessed again soon. Spatial locality means addresses near a recently accessed address are likely to be used soon. A cache line transfers a contiguous group of bytes between memory and cache. Direct-mapped caches assign each memory block to exactly one cache line. Set-associative caches allow a block to occupy any line within one set. Fully associative caches allow a block to occupy any cache line.
+
+Cache Misses and Replacement
+A cache hit occurs when requested data is found in cache. A cache miss occurs when it is absent, requiring a fetch from a lower level. Compulsory misses happen on first access, capacity misses occur when the working set exceeds cache capacity, and conflict misses arise when multiple blocks compete for the same set. Least recently used replacement evicts a line that has not been accessed for the longest time. Write-through policies update lower memory on each write; write-back policies defer that update until a modified line is evicted.

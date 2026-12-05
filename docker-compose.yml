@@ -1,0 +1,51 @@
+services:
+  studymate:
+    build: .
+    container_name: studymate-ai
+    ports: ["8501:8501"]
+    env_file: .env
+    environment:
+      DATA_DIR: /app/data
+      CHROMA_DIR: /app/data/chroma
+      HF_HOME: /app/data/huggingface
+      A2A_BASE_URL: http://a2a-specialist:8001
+      N8N_WEBHOOK_URL: http://n8n:5678/webhook/studymate-quiz
+      N8N_RESUME_BASE_URL: http://n8n:5678
+      N8N_CALLBACK_TOKEN: ${N8N_CALLBACK_TOKEN:-studymate-local-callback-token}
+    volumes:
+      - studymate_data:/app/data
+    command: ["./start.sh"]
+    depends_on:
+      - a2a-specialist
+      - n8n
+    restart: unless-stopped
+  a2a-specialist:
+    build: .
+    container_name: studymate-a2a
+    command: ["uvicorn", "a2a_service.main:app", "--host", "0.0.0.0", "--port", "8001"]
+    environment:
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GROQ_MODEL: ${GROQ_MODEL:-llama-3.3-70b-versatile}
+    ports: ["8001:8001"]
+    restart: unless-stopped
+  n8n:
+    image: n8nio/n8n:2.50.6
+    container_name: studymate-n8n
+    ports: ["5678:5678"]
+    environment:
+      N8N_HOST: 0.0.0.0
+      N8N_PORT: 5678
+      N8N_PROTOCOL: http
+      N8N_WEBHOOK_URL: http://n8n:5678/
+      N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"
+      N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY:-change-this-local-development-key}
+      N8N_CALLBACK_TOKEN: ${N8N_CALLBACK_TOKEN:-studymate-local-callback-token}
+      GENERIC_TIMEZONE: Asia/Kolkata
+      TEST_EMAIL_TO: ${TEST_EMAIL_TO:-}
+    volumes:
+      - n8n_data:/home/node/.n8n
+      - ./n8n:/home/node/.n8n/import:ro
+    restart: unless-stopped
+volumes:
+  studymate_data:
+  n8n_data:
